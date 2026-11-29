@@ -31,7 +31,7 @@ export function createApp(
   app.use(logRequests(logger));
   app.use(livenessRouter());
   app.use('/panel-api', loginRouter(deps));
-  app.use('/panel-api', requireAdmin());
+  app.use('/panel-api', requireAdmin(deps.config.jwtSecret));
   app.use('/panel-api', healthRouter(deps));
   app.use('/panel-api', driverDocumentsRouter(deps));
   app.use('/panel-api', tripRecordsRouter(deps));
