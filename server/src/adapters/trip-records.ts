@@ -136,9 +136,10 @@ export class GatewayTripRecords implements TripRecordsAdapter {
 
   /**
    * The admin endpoint returns only ids and the raw route; the driver's name and vehicle live in
-   * Driver Management. For each row this fills them from GET /api/v1/drivers/{id}/public-profile and
-   * GET /api/v1/drivers/{id}/vehicle, caching by driver so the same driver is fetched once. A failed
-   * lookup degrades to empty fields instead of failing the whole search.
+   * Driver Management. For each row this fills them from GET /api/v1/drivers/{id}/profile (the
+   * admin-only lookup that carries the license number, which the public profile no longer exposes)
+   * and GET /api/v1/drivers/{id}/vehicle, caching by driver so the same driver is fetched once. A
+   * failed lookup degrades to empty fields instead of failing the whole search.
    */
   private async enrichAll(body: unknown, token: string): Promise<TripRecord[]> {
     const rows = toRows(body);
@@ -165,10 +166,7 @@ export class GatewayTripRecords implements TripRecordsAdapter {
     token: string,
   ): Promise<DriverDetails> {
     const id = encodeURIComponent(driverId);
-    const profile = await this.safeGet(
-      `/api/v1/drivers/${id}/public-profile`,
-      token,
-    );
+    const profile = await this.safeGet(`/api/v1/drivers/${id}/profile`, token);
     const vehicle = await this.safeGet(`/api/v1/drivers/${id}/vehicle`, token);
     return {
       name: isRecord(profile) ? String(profile['fullName'] ?? '') : '',
@@ -429,7 +427,7 @@ function toRecord(row: Record<string, unknown>): TripRecord {
     closedAt: String(row['finReal'] ?? row['closedAt'] ?? ''),
     driver: {
       id: String(row['conductorId'] ?? row['driverId'] ?? ''),
-      // Filled from GET /api/v1/drivers/{id}/public-profile by the adapter.
+      // Filled from GET /api/v1/drivers/{id}/profile (admin) by the adapter.
       name: '',
       licenseNumber: undefined,
     },

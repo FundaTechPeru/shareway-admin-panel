@@ -132,7 +132,7 @@ describe('trip record search', () => {
         if (call.path.startsWith('/api/v1/trips/admin')) {
           return {status: 200, body: [realAdminRow]};
         }
-        if (call.path === `/api/v1/drivers/${driverId}/public-profile`) {
+        if (call.path === `/api/v1/drivers/${driverId}/profile`) {
           return {
             status: 200,
             body: {
@@ -204,9 +204,9 @@ describe('trip record search', () => {
       },
     ]);
     // The driver is fetched once (profile + vehicle), not per passenger.
-    expect(calls.filter(c => c.path.includes('/public-profile'))).toHaveLength(
-      1,
-    );
+    expect(
+      calls.filter(c => c.path === `/api/v1/drivers/${driverId}/profile`),
+    ).toHaveLength(1);
   });
 
   it('degrades to empty driver and vehicle when Driver Management does not answer them', async () => {
