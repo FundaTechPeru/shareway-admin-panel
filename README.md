@@ -111,7 +111,7 @@ Prerequisites: Node.js 22.15 or later (see `.nvmrc`), and a gateway to talk to.
 
 ```bash
 npm install
-GATEWAY_URL=http://localhost:8000 npm run dev
+GATEWAY_URL=http://localhost:8000 JWT_SECRET=dev-shared-jwt-secret-at-least-32-bytes npm run dev
 # BFF on http://localhost:8090, SPA on http://localhost:4200
 ```
 
@@ -122,7 +122,7 @@ As one process, the way it ships:
 
 ```bash
 npm run build
-GATEWAY_URL=http://localhost:8000 npm start   # panel on http://localhost:8090
+GATEWAY_URL=http://localhost:8000 JWT_SECRET=dev-shared-jwt-secret-at-least-32-bytes npm start   # panel on http://localhost:8090
 ```
 
 The BFF serves the built SPA from `WEB_ROOT` and sends every path that is not `/panel-api/**` to
@@ -145,6 +145,7 @@ Read by the BFF (`server/src/config.ts`):
 |---|---|---|
 | `PORT` | `8090` | HTTP port |
 | `GATEWAY_URL` | none, required | Base URL of the ShareWay API gateway |
+| `JWT_SECRET` | none, required | Shared HS256 secret; must match the gateway and the services. The panel verifies staff tokens with it |
 | `GATEWAY_TIMEOUT_MS` | `10000` | Time without an answer from the gateway before giving up |
 | `HEALTH_TIMEOUT_MS` | `3000` | Shorter budget for the status screen, so it always paints |
 | `DB_FILE` | `./data/panel.db` | SQLite file with the audit trail (`:memory:` in the tests) |
@@ -173,9 +174,10 @@ health path. A variable left unset means that service is simply not pinged, so t
 default and in the tests. A ping that fails is logged and ignored — it never brings the panel down.
 The job starts with Express and stops on `SIGTERM`. See `.env.example` for the values.
 
-The panel keeps no secret: it has no `JWT_SECRET`, no credentials of the services and no database
-password. It reads the claims of the token it was given to know who is signed in, without
-checking the signature, because the gateway and Driver Management already did and will again.
+The panel holds the shared `JWT_SECRET` and verifies the signature of every staff token itself,
+because it serves the audit trail (US-37) from its own database without a gateway hop — a forged
+token must be stopped at the panel, not one service later. It keeps no credentials of the services
+and no database password.
 
 ### Deployment order
 
@@ -186,7 +188,8 @@ On Render, deploy from the bottom of the stack up, so each piece has what it nee
 2. **Deploy the services** (driver-management, trip-planning-matching, booking-pricing,
    payments-settlement, trip-execution) and wait for each to be healthy.
 3. **Deploy the API gateway**, pointing it at the services.
-4. **Deploy the panel** last, with `GATEWAY_URL` at the gateway and `FEATURE_REAL_PENDING_DOCS`
+4. **Deploy the panel** last, with `GATEWAY_URL` at the gateway, the same `JWT_SECRET` as the rest
+   of the stack, and `FEATURE_REAL_PENDING_DOCS`
    and `FEATURE_REAL_TRIP_RECORDS` set to `true`. Fill the `HEALTH_PING_*_URL` variables with each
    service's real Render base URL to keep them warm (see below); any left unset is simply not
    pinged.

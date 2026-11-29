@@ -1,3 +1,4 @@
+import {createHmac} from 'node:crypto';
 import type {Express} from 'express';
 import {createApp} from '../src/app.js';
 import {loadConfig, type PanelConfig} from '../src/config.js';
@@ -12,6 +13,7 @@ import {GatewayClient} from '../src/gateway.js';
 export const GATEWAY_URL = 'https://gateway.shareway.test';
 export const ADMIN_ID = '8f14e45f-ea1b-4c3f-9d2a-7b6c5d4e3f20';
 export const ADMIN_EMAIL = 'admin@shareway.pe';
+export const JWT_SECRET = 'test-panel-jwt-secret-of-at-least-32-bytes';
 
 /** One call the panel made to the gateway, as the stub saw it. */
 export interface RecordedCall {
@@ -38,6 +40,7 @@ export function testPanel(
 ): TestPanel {
   const config = loadConfig({
     GATEWAY_URL,
+    JWT_SECRET,
     DB_FILE: ':memory:',
     WEB_ROOT: './does-not-exist',
     LOG_LEVEL: 'silent',
@@ -54,19 +57,26 @@ export function testPanel(
   return {app: createApp(deps), config, auditLog, calls};
 }
 
-/** Builds a token like the ones Driver Management issues; the signature is never checked. */
-export function token(claims: Record<string, unknown> = {}): string {
-  const payload = {
+/**
+ * Builds a token like the ones Driver Management issues, signed with the shared secret and with an
+ * hour of life. Pass a different `secret` to forge one the panel must reject.
+ */
+export function token(
+  claims: Record<string, unknown> = {},
+  secret: string = JWT_SECRET,
+): string {
+  const header = encode({alg: 'HS256', typ: 'JWT'});
+  const payload = encode({
     sub: ADMIN_ID,
     email: ADMIN_EMAIL,
     role: 'ADMIN',
+    exp: Math.floor(Date.now() / 1000) + 3600,
     ...claims,
-  };
-  return [
-    encode({alg: 'HS256', typ: 'JWT'}),
-    encode(payload),
-    'signature-checked-by-the-gateway',
-  ].join('.');
+  });
+  const signature = createHmac('sha256', secret)
+    .update(`${header}.${payload}`)
+    .digest('base64url');
+  return `${header}.${payload}.${signature}`;
 }
 
 export function bearer(value = token()): string {

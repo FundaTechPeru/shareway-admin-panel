@@ -3,6 +3,11 @@ export interface PanelConfig {
   port: number;
   /** Base URL of the ShareWay API gateway: every call to a service goes through it. */
   gatewayUrl: string;
+  /**
+   * Shared HS256 secret used to verify staff tokens. The panel serves the audit trail from its
+   * own database without a gateway hop, so it must check the signature itself.
+   */
+  jwtSecret: string;
   /** Time without an answer from the gateway before the panel gives up. */
   gatewayTimeoutMs: number;
   /** Shorter budget for the status screen, so one slow service never blocks it. */
@@ -45,6 +50,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): PanelConfig {
   return {
     port: Number(env.PORT ?? 8090),
     gatewayUrl: withoutTrailingSlash(required(env, 'GATEWAY_URL')),
+    jwtSecret: required(env, 'JWT_SECRET'),
     gatewayTimeoutMs: Number(env.GATEWAY_TIMEOUT_MS ?? 10_000),
     healthTimeoutMs: Number(env.HEALTH_TIMEOUT_MS ?? 3_000),
     dbFile: env.DB_FILE ?? './data/panel.db',

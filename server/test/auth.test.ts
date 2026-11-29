@@ -134,4 +134,26 @@ describe('panel API guard', () => {
 
     expect(response.status).toBe(404);
   });
+
+  it('refuses a staff token signed with another secret', async () => {
+    const {app} = testPanel();
+    const forged = token({}, 'an-attacker-secret-that-is-not-the-real-one');
+
+    const response = await request(app)
+      .get('/panel-api/audit-log')
+      .set('authorization', bearer(forged));
+
+    expect(response.status).toBe(401);
+  });
+
+  it('refuses an expired staff token', async () => {
+    const {app} = testPanel();
+    const expired = token({exp: Math.floor(Date.now() / 1000) - 60});
+
+    const response = await request(app)
+      .get('/panel-api/audit-log')
+      .set('authorization', bearer(expired));
+
+    expect(response.status).toBe(401);
+  });
 });

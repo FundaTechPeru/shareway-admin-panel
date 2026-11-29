@@ -10,7 +10,11 @@ import {
 const logger = createLogger('silent');
 
 function configWith(env: Record<string, string>) {
-  return loadConfig({GATEWAY_URL: 'https://gateway.test', ...env});
+  return loadConfig({
+    GATEWAY_URL: 'https://gateway.test',
+    JWT_SECRET: 'keep-warm-secret',
+    ...env,
+  });
 }
 
 function okFetch() {
